@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>모니터링 ex</AssemblyName>
+    <RootNamespace>WinFormsApp1</RootNamespace>
+    <Product>모니터링 ex</Product>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Features\Monitoring\" />
+    <Folder Include="Features\History\" />
+    <InternalsVisibleTo Include="Checks" />
+    <Compile Update="Features\Main\MainForm.Monitoring.cs" SubType="Code" DependentUpon="MainForm.cs" />
+    <EmbeddedResource Update="Features\Main\MainForm.Monitoring.resx" ManifestResourceName="WinFormsApp1.Features.Main.MainForm.Monitoring" />
+    <Folder Include="Controls\" />
+    <Folder Include="Resources\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog" Version="4.3.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>
