@@ -1,0 +1,80 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET Build
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+[Oo]utput/
+artifacts/
+publish/
+
+# Installer and distribution packages
+*.msi
+*.msm
+*.cab
+*.exe
+*.zip
+
+# Local checkout inside this workspace
+/winforms_ex/
+
+# Build Cache
+*.cache
+*.pdb
+*.ilk
+*.tlog
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+
+# Test Results
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# SQLite Database
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+
+# Runtime Logs
+[Ll]ogs/
+*.log
+
+# IDE
+.idea/
+.vscode/
+
+# Local Environment
+.env
+.env.local
+
+# Temporary Files
+*.tmp
+*.bak
+*.swp
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store

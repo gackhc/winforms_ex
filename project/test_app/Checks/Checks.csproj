@@ -7,6 +7,6 @@
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../WinFormsApp1/WinFormsApp1.csproj" />
+    <ProjectReference Include="../WinFormsApp1/MonitoringEx.csproj" />
   </ItemGroup>
 </Project>
