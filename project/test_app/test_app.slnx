@@ -1,4 +1,6 @@
 <Solution>
-  <Project Path="MonitoringExSetup/MonitoringExSetup.vdproj" Type="Installer" />
-  <Project Path="WinFormsApp1/MonitoringEx.csproj" />
+  <Project Path="MonitoringExSetup/MonitoringExSetup.vdproj" Type="Installer">
+    <Build />
+  </Project>
+  <Project Path="WinFormsApp1/MonitoringEx.csproj" Id="bc150ce2-bc7f-bb20-899b-a29bed553bb8" />
 </Solution>

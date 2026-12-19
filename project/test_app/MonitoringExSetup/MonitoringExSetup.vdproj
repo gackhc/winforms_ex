@@ -231,15 +231,15 @@
         {
         "Name" = "8:Microsoft Visual Studio"
         "ProductName" = "8:MonitoringExSetup"
-        "ProductCode" = "8:{B17C9434-1375-4F33-AE26-B43476918E91}"
-        "PackageCode" = "8:{A995A2F8-AA9A-46A8-9B2F-D400C8011801}"
+        "ProductCode" = "8:{C95EADFF-3DCE-4A8B-8AC0-021E2E84AFA0}"
+        "PackageCode" = "8:{DBC03A27-AABE-4E62-A1E2-FE94E248FB55}"
         "UpgradeCode" = "8:{ABA48852-E80C-401D-9338-14FE16A47A2E}"
         "AspNetVersion" = "8:2.0.50727.0"
         "RestartWWWService" = "11:FALSE"
         "RemovePreviousVersions" = "11:TRUE"
         "DetectNewerInstalledVersion" = "11:TRUE"
         "InstallAllUsers" = "11:FALSE"
-        "ProductVersion" = "8:1.0.0"
+        "ProductVersion" = "8:1.0.1"
         "Manufacturer" = "8:GGACKLABS"
         "ARPHELPTELEPHONE" = "8:"
         "ARPHELPLINK" = "8:"
@@ -803,6 +803,7 @@
             "OutputGroupCanonicalName" = "8:PublishItems"
             "OutputProjectGuid" = "8:{BC150CE2-BC7F-BB20-899B-A29BED553BB8}"
             "ShowKeyOutput" = "11:TRUE"
+            "PublishProfilePath" = "8:Properties\\PublishProfiles\\FolderProfile.pubxml"
                 "ExcludeFilters"
                 {
                 }

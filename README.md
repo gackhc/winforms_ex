@@ -7,7 +7,9 @@ TCP/IP, RS-232, RS-485를 지원합니다. 장비별로 시작, 정지, 에러 �
 
 ## 실행 방법
 
-[설치 파일 다운로드](https://github.com/gackhc/winforms_ex/releases/latest)에서 ZIP 파일을 받아 압축을 풀고 `setup.exe`를 실행합니다. 같은 폴더에 있는 `MonitoringExSetup.msi`도 필요합니다. 모니터링 앱과 시뮬레이터가 함께 설치됩니다. 앱 실행에는 .NET 10 Desktop Runtime이 필요합니다.
+[설치 파일 다운로드](https://github.com/gackhc/winforms_ex/releases/latest)에서 Windows x64용 ZIP 파일을 받아 압축을 풀고 `setup.exe`를 실행합니다. 같은 폴더에 있는 `MonitoringExSetup.msi`도 필요합니다. 모니터링 앱과 시뮬레이터가 함께 설치됩니다.
+
+v1.0.1부터 모니터링 앱에 .NET 10 Desktop Runtime이 포함돼 있어 따로 설치할 필요가 없습니다. 시뮬레이터는 .NET Framework 4.8을 사용합니다.
 
 설치 중 가상 COM 포트용 드라이버(com0com) 설치 창이 뜰 수 있습니다.
 
