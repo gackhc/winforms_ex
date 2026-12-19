@@ -7,7 +7,7 @@ TCP/IP, RS-232, RS-485를 지원합니다. 장비별로 시작, 정지, 에러 �
 
 ## 설치
 
-[Windows x64 설치 파일 다운로드](https://github.com/gackhc/winforms_ex/releases/latest)에서 `MonitoringExSetup-v1.0.2-win-x64.zip`을 받아 압축을 풀고 `setup.exe`를 실행합니다. `MonitoringExSetup.msi`는 같은 폴더에 두세요.
+[Windows x64 설치 파일 다운로드](https://github.com/gackhc/winforms_ex/releases/latest)에서 `MonitoringExSetup-v1.0.3-win-x64.zip`을 받아 압축을 풀고 `setup.exe`를 실행합니다. `MonitoringExSetup.msi`는 같은 폴더에 두세요.
 
 모니터링 ex와 exSimulator가 함께 설치됩니다. 모니터링 앱에는 .NET 10 Desktop Runtime이 포함돼 있고, 시뮬레이터는 .NET Framework 4.8을 사용합니다.
 
@@ -32,7 +32,7 @@ RS-232와 RS-485 테스트에는 가상 COM 포트 드라이버(com0com)를 사�
 시뮬레이터에서 **2. 장비별 명령**으로 들어가 장비를 선택하고 **7. 하트비트 켜기 / 끄기**로 하트비트를 꺼 보세요.
 마지막 하트비트 수신 후 15초가 지나면 통신은 `연결됨`으로 유지되고 장비 상태는 `ON`에서 `-`로 바뀝니다. 다시 켜면 다음 하트비트를 받았을 때 상태가 표시됩니다.
 
-TCP/IP와 RS-232는 장비가 3초마다 하트비트를 보냅니다. RS-485는 PC가 장비별로 상태를 요청합니다. 현재 소스에서는 ON인 장비의 READ 응답에 장비 상태도 포함해 주기적인 STATUS 요청을 생략합니다.
+TCP/IP와 RS-232는 장비가 3초마다 하트비트를 보냅니다. RS-485는 PC가 장비별로 상태를 요청합니다. v1.0.3부터는 ON인 장비의 READ 응답에 장비 상태도 포함해 주기적인 STATUS 요청을 생략합니다.
 
 READ 응답 형식이 달라졌으므로 소스에서 빌드할 때는 앱과 시뮬레이터를 모두 빌드하세요. v1.0.2 설치본과 혼용할 수 없습니다.
 

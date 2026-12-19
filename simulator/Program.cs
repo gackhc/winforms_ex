@@ -5,6 +5,8 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
+[assembly: System.Reflection.AssemblyFileVersion("1.0.3.0")]
+
 namespace exSimulator
 {
     internal static class Program

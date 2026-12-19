@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Version>1.0.3</Version>
     <AssemblyName>모니터링 ex</AssemblyName>
     <RootNamespace>WinFormsApp1</RootNamespace>
     <Product>모니터링 ex</Product>
