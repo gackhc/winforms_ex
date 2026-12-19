@@ -25,13 +25,24 @@ internal sealed class ProtocolClient(ITransport transport, string link, WireForm
 
     public void Invalidate(byte address) => _beats.TryRemove(address, out _);
 
-    private bool ValidState(byte state, byte testId) =>
-        state <= 2 && testId == (state == 1 ? Format.TestId : 0);
+    public async Task<Reading> PollReadAsync(byte address, WireFormat format, CancellationToken token)
+    {
+        var before = Latest(address);
+        var data = await ExchangeAsync(address, Command.Read, token, format);
+        var reading = format.Parse(data);
+        var state = (DeviceState)data[0];
+        if (pollStatus)
+            _beats[address] = (state, Environment.TickCount64);
+        else if (before is { } beat)
+            // Keep the heartbeat deadline and never overwrite a newer heartbeat.
+            _beats.TryUpdate(address, (state, beat.Tick), beat);
+        return reading;
+    }
 
     public async Task PollStatusAsync(byte address, CancellationToken token)
     {
         var data = await ExchangeAsync(address, Command.Status, token);
-        if (!ValidState(data[0], data[1])) throw new InvalidDataException("STATUS State/TestId 오류");
+        if (!Format.ValidState(data[0], data[1])) throw new InvalidDataException("STATUS State/TestId 오류");
         _beats[address] = ((DeviceState)data[0], Environment.TickCount64);
     }
 
@@ -50,7 +61,7 @@ internal sealed class ProtocolClient(ITransport transport, string link, WireForm
     {
         if (frame[Format.Sequence] != 0 || frame[Format.Kind] != Format.StatusRx) return false;
         int offset = Format.Payload;
-        if (!pollStatus && frame.Length == offset + 2 + Format.Trailer && ValidState(frame[offset], frame[offset + 1]))
+        if (!pollStatus && frame.Length == offset + 2 + Format.Trailer && Format.ValidState(frame[offset], frame[offset + 1]))
             _beats[frame[Format.Address]] = ((DeviceState)frame[offset], Environment.TickCount64);
         return true;
     }
@@ -127,7 +138,8 @@ internal sealed class ProtocolClient(ITransport transport, string link, WireForm
                     unexpectedLength = data.Length;
                     continue;
                 }
-                if ((command is Command.Start or Command.Read) && data[0] != Format.TestId) continue;
+                if (command == Command.Start && data[0] != Format.TestId) continue;
+                if (command == Command.Read && !Format.ValidState(data[0], data[1])) continue;
                 return data;
             }
         }

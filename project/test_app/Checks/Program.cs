@@ -14,7 +14,7 @@ using WinFormsApp1.Repositories;
 
 internal static class Program
 {
-    private sealed class Bus : ITransport
+    private sealed class Bus(Func<byte[], byte[]?>? respond = null) : ITransport
     {
         public List<byte> Requests { get; } = new();
         private readonly System.Threading.Channels.Channel<byte[]> _responses = System.Threading.Channels.Channel.CreateUnbounded<byte[]>();
@@ -22,6 +22,11 @@ internal static class Program
         public void Dispose() { }
         public ValueTask WriteAsync(byte[] bytes, CancellationToken token)
         {
+            if (respond != null)
+            {
+                if (respond(bytes) is { } answer) _responses.Writer.TryWrite(answer);
+                return ValueTask.CompletedTask;
+            }
             Require(bytes[5] == 1 && bytes[3] != 0 && _responses.Reader.Count == 0, "STATUS request");
             byte id = bytes[2];
             Requests.Add(id);
@@ -58,6 +63,49 @@ internal static class Program
             messages[2].ExpiresAt == messages[0].ExpiresAt && messages[3].ExpiresAt > messages[1].ExpiresAt,
             "RS485 polling, CRC rejection and independent expiry");
         Console.WriteLine("PASS RS485 polling and per-device expiry");
+    }
+
+    private static async Task CheckReadStatus()
+    {
+        var format = WireFormat.Default with { PollMs = 100, TimeoutMs = 100, HeartbeatTimeoutMs = 800 };
+        var link = DeviceLink.Parse("RS485:COM9@1")[0] with { Format = format };
+        int statuses = 0, reads = 0;
+        var timer = Stopwatch.StartNew();
+        using var bus = new Bus(request =>
+        {
+            byte seq = request[3];
+            if (request[5] == format.StatusTx)
+            {
+                statuses++;
+                Require(statuses == 1 || (statuses == 2 && reads == 34), "unexpected STATUS while ON");
+                return format.Encode(1, seq, format.StatusRx, 1, 1);
+            }
+            Require(request[5] == format.ReadTx, "expected READ");
+            reads++;
+            if (reads == 34)
+            {
+                Require(timer.ElapsedMilliseconds >= 3000, "test must cross the STATUS period");
+                return null;
+            }
+            var data = new byte[format.ReadLength];
+            data[0] = (byte)(reads == 35 ? 2 : 1);
+            data[1] = (byte)(reads == 35 ? 0 : 1);
+            for (byte i = 0; i < 6; i++) data[2 + 5 * i] = (byte)(i + 1);
+            return format.Encode(1, seq, format.ReadRx, data);
+        });
+        var rx = new RxQueue();
+        using var stop = new CancellationTokenSource(4600);
+        try
+        {
+            await new MonitoringService(rx).PollAsync(link,
+                new ProtocolClient(bus, "RS485#0", format, pollStatus: true), stop.Token);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        var messages = new List<DeviceMessage>();
+        rx.Drain(100, messages.Add);
+        Require(statuses == 2 && reads == 35 && messages.Count(m => m.Reading != null) == 33 &&
+            messages.Last() is { State: DeviceState.ERROR, Reading: null }, "READ recovery and ERROR");
+        Console.WriteLine("PASS RS485 READ refresh, no periodic STATUS while ON, timeout recovery and ERROR");
     }
 
     private static void Require(bool condition, string reason)
@@ -97,6 +145,7 @@ internal static class Program
             await LiveSettingsCheck.Run(directory);
             await CheckDevices();
             await CheckBus();
+            await CheckReadStatus();
         }
         finally { Log.CloseAndFlush(); }
 
@@ -114,7 +163,7 @@ internal static class Program
         Require(Count("SELECT count(*) FROM protocol_frames WHERE direction='TX' AND data_kind=33 AND address=9 AND sequence=1") == 1, "SQL changed offsets");
         Require(Count("SELECT count(*) FROM protocol_frames WHERE direction='RX' AND crc_valid=0") > 0, "SQL CRC");
         Require(Count("SELECT count(*) FROM protocol_frames WHERE direction='TX' AND data_kind=2 AND length(frame)=9") > 0, "SQL start");
-        Require(Count("SELECT count(*) FROM protocol_frames WHERE direction='RX' AND data_kind=131 AND length(frame)=39 AND crc_valid=1") > 0, "SQL read");
+        Require(Count("SELECT count(*) FROM protocol_frames WHERE direction='RX' AND data_kind=131 AND length(frame)=40 AND crc_valid=1") > 0, "SQL read");
         Console.WriteLine("PASS SQLite application events, both links, TX/RX, heartbeat, CRC and exit flush");
 
         var text = File.ReadAllText(FileFor(0));
@@ -293,12 +342,12 @@ internal static class Program
         foreach (byte id in link.Addresses)
         {
             var format = link.ReadFormat(id);
-            var payload = new byte[1 + id * 15];
-            payload[0] = 1;
+            var payload = new byte[2 + id * 15];
+            payload[0] = payload[1] = 1;
             for (byte channel = 1; channel <= id * 3; channel++)
             {
-                payload[1 + (channel - 1) * 5] = channel;
-                payload[2 + (channel - 1) * 5] = (byte)(channel % 3 == 1 ? 1 : channel);
+                payload[2 + (channel - 1) * 5] = channel;
+                payload[3 + (channel - 1) * 5] = (byte)(channel % 3 == 1 ? 1 : channel);
             }
             var reading = format.Parse(payload);
             Require(reading.Parts.Length == id, "mixed part decoding");
@@ -405,19 +454,27 @@ internal static class Program
         scheduler.RequestStatus(2);
         Expect(102, Command.Stop, 1);
         scheduler.RequestStatus(1);
-        Expect(103, Command.Status, 2);
-        Expect(104, Command.Status, 1);
-        Expect(105, Command.Read, 1);
-        // An overdue STATUS takes precedence over the READ still in the queue.
-        Expect(7100, Command.Status, 1);
-        Expect(7100, Command.Status, 2);
-        Expect(7100, Command.Read, 2);
+        Expect(103, Command.Read, 1);
+        Expect(104, Command.Status, 2);
+        Expect(105, Command.Read, 2);
+        Expect(106, Command.Status, 1);
         Expect(7100, Command.Read, 1);
+        Expect(7100, Command.Status, 1);
+        Expect(7100, Command.Read, 2);
+        Expect(7100, Command.Status, 2);
         Require(scheduler.TakeNext(7100) == null, "duplicate periodic work");
+        scheduler = new TxScheduler(DeviceLink.Parse("RS485:COM9@1,2,3,4")[0], id => id == 1);
+        Expect(0, Command.Status, 2);
+        Expect(0, Command.Read, 1);
+        for (int i = 1; i <= 8; i++)
+        {
+            Expect(i * 1000, Command.Status, (byte)(i % 3 + 2));
+            Expect(i * 1000, Command.Read, 1);
+        }
         var tcp = new TxScheduler(DeviceLink.Parse("127.0.0.1:9000")[0]);
         tcp.RequestStatus(1);
         Require(tcp.TakeNext(100)?.Command == Command.Read && tcp.TakeNext(101) == null, "TCP heartbeat only");
-        Console.WriteLine("PASS control FIFO > STATUS > READ, deduplication and TCP");
+        Console.WriteLine("PASS control FIFO, alternating STATUS/READ, offline IDs, deduplication and TCP");
     }
 
     private static void CheckTxQueue()

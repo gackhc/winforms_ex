@@ -87,7 +87,8 @@ internal sealed class MonitoringService(RxQueue rx)
     {
         bool rs485 = link.Type == LinkType.RS485;
         string waiting = rs485 ? "STATUS 응답 대기" : "하트비트 대기";
-        var scheduler = new TxScheduler(link);
+        var recovering = new HashSet<byte>();
+        var scheduler = new TxScheduler(link, id => !recovering.Contains(id) && client.Latest(id)?.State == DeviceState.ON);
         var readFormats = link.Addresses.ToDictionary(id => id, link.ReadFormat);
         var previous = new Dictionary<byte, Reading>();
         var observed = new Dictionary<byte, DeviceState>();
@@ -116,19 +117,22 @@ internal sealed class MonitoringService(RxQueue rx)
                 DeviceMessage message;
                 try
                 {
+                    Reading? reading = null;
                     if (work.Command == Command.Status)
                     {
-                        try { await client.PollStatusAsync(id, token); }
+                        try
+                        {
+                            await client.PollStatusAsync(id, token);
+                            recovering.Remove(id);
+                        }
                         catch (Exception e) when (e is TimeoutException or InvalidDataException or CommandRejectedException)
                         {
                             log.Warning("{Device} STATUS 조회 실패 · {Reason}", name, e.Message);
                         }
                     }
-                    else if (rs485 && client.Latest(id)?.State != DeviceState.ON)
-                    {
-                        // On this bus STATUS already publishes idle and unknown states.
-                        continue;
-                    }
+                    else if (client.Latest(id)?.State == DeviceState.ON)
+                        reading = await client.PollReadAsync(id, readFormats[id], token);
+
                     if (client.Latest(id) is not { } beat)
                     {
                         previous.Remove(id);
@@ -149,26 +153,29 @@ internal sealed class MonitoringService(RxQueue rx)
                         rx.PublishLive(new(name, DateTime.Now, state.ToString(), State: state, ExpiresAt: beat.Tick + link.Format.HeartbeatTimeoutMs));
                         continue;
                     }
-                    if (work.Command == Command.Status)
+                    if (reading == null)
                     {
                         previous.TryGetValue(id, out var current);
                         rx.PublishLive(new(name, DateTime.Now, state.ToString(), current,
                             State: state, ExpiresAt: beat.Tick + link.Format.HeartbeatTimeoutMs));
                         continue;
                     }
-                    var format = readFormats[id];
-                    var reading = format.Parse(await client.ExchangeAsync(id, Command.Read, token, format));
                     previous.TryGetValue(id, out var last);
                     for (int i = 0; i < reading.Parts.Length; i++)
                         LogChange(name, i + 1, last?.Parts[i], reading.Parts[i]);
                     previous[id] = reading;
-                    var latest = client.Latest(id);
-                    message = new(name, DateTime.Now, latest?.State.ToString() ?? waiting,
-                        reading, State: latest?.State, ExpiresAt: latest?.Tick + link.Format.HeartbeatTimeoutMs);
+                    message = new(name, DateTime.Now, state.ToString(),
+                        reading, State: state, ExpiresAt: beat.Tick + link.Format.HeartbeatTimeoutMs);
                 }
                 catch (Exception e) when (e is TimeoutException or InvalidDataException or CommandRejectedException)
                 {
                     log.Error("{Device} {Reason}", name, e.Message);
+                    if (rs485)
+                    {
+                        previous.Remove(id);
+                        recovering.Add(id);
+                        scheduler.RequestStatus(id);
+                    }
                     var confirmed = client.Latest(id);
                     message = new(name, DateTime.Now, e.Message, State: confirmed?.State,
                         ExpiresAt: confirmed?.Tick + link.Format.HeartbeatTimeoutMs);

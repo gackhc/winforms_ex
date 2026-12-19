@@ -89,7 +89,7 @@ internal sealed class LiveSettingsCheck : IMainView
             await stream.ReadExactlyAsync(read, limit.Token);
             if (Convert.ToHexString(read) != "FE03000002090696") throw new Exception("READ " + Convert.ToHexString(read));
             var format = presenter.Links[0].Format;
-            var onePart = Convert.FromHexString("050A00010B016D0C1234");
+            var onePart = Convert.FromHexString("01050A00010B016D0C1234");
             await stream.WriteAsync(format.Encode(9, read[format.Sequence], format.ReadRx, onePart), limit.Token);
             while (!view._messages.Any(m => m.Status.Contains("응답 길이 불일치") &&
                 m.State == DeviceState.ON && m.Reading == null && m.ExpiresAt > Environment.TickCount64))
@@ -98,7 +98,7 @@ internal sealed class LiveSettingsCheck : IMainView
                 presenter.Refresh();
             }
             await stream.ReadExactlyAsync(read, limit.Token);
-            var twoParts = Convert.FromHexString("050A00010B016D0C12340D00010E03340F1FA4");
+            var twoParts = Convert.FromHexString("01050A00010B016D0C12340D00010E03340F1FA4");
             await stream.WriteAsync(format.Encode(9, read[format.Sequence], format.ReadRx, twoParts), limit.Token);
             while (!view._messages.Any(m => m.Reading?.Parts[0].Temperature == 36.5m && m.Reading.Parts[1].Seconds == 8100))
             {

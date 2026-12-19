@@ -9,13 +9,14 @@ internal readonly record struct TxStatus(int Controls, int Status, int Reads, in
 }
 
 // Only Controls accepts concurrent producers. The link worker owns both periodic queues.
-internal sealed class TxScheduler(DeviceLink link)
+internal sealed class TxScheduler(DeviceLink link, Func<byte, bool>? canRead = null)
 {
     internal readonly record struct Work(byte Address, Command Command, ControlRequest? Control = null);
 
     public TxQueue Controls { get; } = new();
     private readonly PeriodicQueue? _status = link.Type == LinkType.RS485 ? new(3000) : null;
     private readonly PeriodicQueue _read = new(link.Format.PollMs);
+    private bool _readNext;
 
     public int PendingStatus => _status?.Count ?? 0;
     public int PendingReads => _read.Count;
@@ -26,12 +27,26 @@ internal sealed class TxScheduler(DeviceLink link)
     {
         foreach (byte id in link.Addresses)
         {
-            _status?.Schedule(id, now);
-            _read.Schedule(id, now);
+            bool? on = _status == null ? null : canRead?.Invoke(id);
+            if (on != true) _status?.Schedule(id, now);
+            if (on != false) _read.Schedule(id, now);
         }
         if (Controls.TryTake(out var request)) return new(request.Address, request.Command, request);
-        if (_status != null && _status.TryTake(now, out var statusId)) return new(statusId, Command.Status);
-        if (_read.TryTake(now, out var readId)) return new(readId, Command.Read);
+        // Alternate eligible requests, even when controls interrupt the polling cycle.
+        if (_readNext || _status == null || _status.Count == 0)
+        {
+            while (_read.TryTake(now, out var readId))
+            {
+                if (_status != null && canRead != null && !canRead(readId)) continue;
+                _readNext = false;
+                return new(readId, Command.Read);
+            }
+        }
+        if (_status != null && _status.TryTake(now, out var statusId))
+        {
+            _readNext = true;
+            return new(statusId, Command.Status);
+        }
         return null;
     }
 

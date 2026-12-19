@@ -82,10 +82,17 @@ class SimulatorTest(unittest.TestCase):
         sock.sendall(packet(seq, 3))
         reply = receive(sock)
         self.assertEqual(reply, packet(seq, 0x83, reply[6:-2]))
-        self.assertEqual(reply[6], 1)
-        result = dict(struct.iter_unpack("<Bi", reply[7:-2]))
+        self.assertEqual(reply[6:8], bytes([1, 1]))
+        result = dict(struct.iter_unpack("<Bi", reply[8:-2]))
         self.assertEqual(set(result), set(range(1, 7)))
         return result
+
+    def check_read_state(self, sock, seq, state):
+        sock.sendall(packet(seq, 3))
+        reply = receive(sock)
+        self.assertEqual(len(reply), 40)
+        self.assertEqual(reply, packet(seq, 0x83, reply[6:-2]))
+        self.assertEqual(reply[6:8], bytes([state, int(state == 1)]))
 
     def test_multiple_tcp(self):
         with simulator(parts=1) as (first, key, endpoint):
@@ -99,7 +106,7 @@ class SimulatorTest(unittest.TestCase):
                 self.check_exchange(other, packet(2, 1), packet(2, 0x81, b"\x02\x00"))
                 self.check_exchange(first, packet(2, 1), packet(2, 0x81, b"\x01\x01"))
                 first.sendall(packet(3, 3))
-                self.assertEqual(len(receive(first)), 24)
+                self.assertEqual(len(receive(first)), 25)
 
     def test_single_key_and_enter_boundary(self):
         for size in (9, 10, 11):
@@ -125,9 +132,9 @@ class SimulatorTest(unittest.TestCase):
                 self.check_exchange(s, packet(1, 2, b"\x01"), packet(1, 0x82, b"\x01"))
                 s.sendall(packet(2, 3))
                 reply = receive(s)
-                self.assertEqual(len(reply), 9 + 15 * count)
+                self.assertEqual(len(reply), 10 + 15 * count)
                 self.assertEqual(reply, packet(2, 0x83, reply[6:-2]))
-                values = dict(struct.iter_unpack("<Bi", reply[7:-2]))
+                values = dict(struct.iter_unpack("<Bi", reply[8:-2]))
                 self.assertEqual(list(values), list(range(1, 3 * count + 1)))
                 if count == 3:
                     self.assertEqual(values[7], 1)
@@ -135,7 +142,7 @@ class SimulatorTest(unittest.TestCase):
                     self.assertGreaterEqual(values[9], 3600)
                     key(2, 1, 1, 3)
                     s.sendall(packet(3, 3))
-                    self.assertEqual(dict(struct.iter_unpack("<Bi", receive(s)[7:-2]))[7], 2)
+                    self.assertEqual(dict(struct.iter_unpack("<Bi", receive(s)[8:-2]))[7], 2)
 
     def test_heartbeat(self):
         with simulator() as (s, key, _):
@@ -158,9 +165,9 @@ class SimulatorTest(unittest.TestCase):
             self.assertEqual(crc(frames[3][:-2]), frames[3][-2:])
             s.sendall(frames[2])
             reply = receive(s)
-            self.assertEqual(reply[:7], frames[3][:7])
+            self.assertEqual(reply[:8], frames[3][:8])
             self.assertEqual(crc(reply[:-2]), reply[-2:])
-            before = dict(struct.iter_unpack("<Bi", reply[7:-2]))
+            before = dict(struct.iter_unpack("<Bi", reply[8:-2]))
             time.sleep(1.1)
             after = self.values(s, 3)
             self.assertGreater(after[2], before[2])
@@ -184,7 +191,7 @@ class SimulatorTest(unittest.TestCase):
                 self.check_exchange(s, packet(seq, kind, data), packet(seq, reply, result))
 
             check(1, 1, b"", 0x81, b"\0\0")
-            check(2, 3, b"", 0xff, b"\x03\x02")
+            self.check_read_state(s, 2, 0)
             check(3, 7, b"", 0xff, b"\x07\x01")
             check(4, 2, b"", 0xff, b"\x02\x03")
             check(5, 2, b"\0", 0xff, b"\x02\x05")
@@ -193,7 +200,7 @@ class SimulatorTest(unittest.TestCase):
             check(8, 2, b"\x02", 0xff, b"\x02\x02")
             key(2, 1, 2)
             check(9, 1, b"", 0x81, b"\x02\x00")
-            check(10, 3, b"", 0xff, b"\x03\x04")
+            self.check_read_state(s, 10, 2)
             key(2, 1, 2)
             check(11, 1, b"", 0x81, b"\0\0")
 
@@ -211,7 +218,7 @@ class SimulatorTest(unittest.TestCase):
             check(6, 0x12, b"", 0x92, b"")
             self.assertEqual(self.values(s, 7)[4], 0)
             check(8, 4, b"", 0x84, b"")
-            check(9, 3, b"", 0xff, b"\x03\x02")
+            self.check_read_state(s, 9, 0)
             key(2, 1, 2)
             check(10, 2, b"\x01", 0xff, b"\x02\x04")
             check(11, 0x12, b"", 0x92, b"")

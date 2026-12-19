@@ -114,7 +114,8 @@ namespace exSimulator
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream))
             {
-                writer.Write((byte)1); // TestId
+                writer.Write((byte)state);
+                writer.Write((byte)(state == DeviceState.ON ? 1 : 0));
                 for (int i = 0; i < parts.Length; i++)
                     parts[i].Write(writer, (byte)(1 + 3 * i), missing && i == 0);
                 return stream.ToArray();
@@ -140,7 +141,7 @@ namespace exSimulator
                 if (state == DeviceState.ERROR) state = DeviceState.STOP;
                 return Protocol.Reply(request, 0x92);
             }
-            if (state == DeviceState.ERROR && kind != 4) return Error(request, 4);
+            if (state == DeviceState.ERROR && kind == 2) return Error(request, 4);
 
             switch (kind)
             {
@@ -153,7 +154,6 @@ namespace exSimulator
                     state = DeviceState.ON;
                     return Protocol.Reply(request, 0x82, 1);
                 case 3: // READ
-                    if (state != DeviceState.ON) return Error(request, 2);
                     return Protocol.Reply(request, 0x83, Measurements());
                 case 4: // STOP
                     Update();

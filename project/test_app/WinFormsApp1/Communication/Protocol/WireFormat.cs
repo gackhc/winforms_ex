@@ -25,7 +25,9 @@ internal sealed record WireFormat(
     public int Kind => Offset('K');
     public int Payload => (SofHex.Length / 2) + 3 + LengthBytes;
     public int Trailer => CrcMode == "NONE" ? 0 : 2;
-    public int ReadLength => 1 + _ids.Length * (1 + ValueBytes);
+    public int ReadLength => 2 + _ids.Length * (1 + ValueBytes);
+    public bool ValidState(byte state, byte testId) =>
+        state <= 2 && testId == (state == 1 ? TestId : 0);
 
     public WireFormat Validate()
     {
@@ -125,11 +127,11 @@ internal sealed record WireFormat(
 
     public Reading Parse(byte[] payload)
     {
-        if (payload.Length != ReadLength || payload[0] != TestId) throw new InvalidDataException("READ 형식 오류");
+        if (payload.Length != ReadLength || !ValidState(payload[0], payload[1])) throw new InvalidDataException("READ 형식 오류");
         var ids = _ids;
         int?[] values = new int?[ids.Length];
         var seen = new HashSet<byte>();
-        for (int i = 1; i < payload.Length; i += 1 + ValueBytes)
+        for (int i = 2; i < payload.Length; i += 1 + ValueBytes)
         {
             int index = Array.IndexOf(ids, payload[i]);
             if (index < 0 || !seen.Add(payload[i])) throw new InvalidDataException("채널 번호 오류");
