@@ -80,7 +80,7 @@
             "{4AA51A2D-7D85-4A59-BA75-B0809FC8B380}:_5D53284ABD8A4FFC94ED61B54F1B0BE7"
             {
             "Name" = "8:Setup_com0com_v3.0.0.0_W7_x64_signed.exe"
-            "Condition" = "8:"
+            "Condition" = "8:NOT COM0COM_DRIVER AND NOT COM0COM_SETUP"
             "Object" = "8:_FD8BAD5169114CA98F44CAB871C067EF"
             "FileType" = "3:2"
             "InstallAction" = "3:1"
@@ -221,6 +221,22 @@
         }
         "Locator"
         {
+                "{CF66B7F7-B7DA-4B08-A67A-233430638C9C}:_C8B8F25B94FD4117AC21563B76F43B73"
+                {
+                "Name" = "8:com0com driver service"
+                "Property" = "8:COM0COM_DRIVER"
+                "Root" = "3:1"
+                "RegKey" = "8:SYSTEM\\CurrentControlSet\\Services\\com0com"
+                "Value" = "8:ImagePath"
+                }
+                "{39E1837C-0DB9-45A2-89C8-438377A77565}:_028E147FBD5E41DC83A6F12BADAF0080"
+                {
+                "Name" = "8:com0com setup utility"
+                "Property" = "8:COM0COM_SETUP"
+                "Folder" = "8:[ProgramFilesFolder]com0com"
+                "Depth" = "3:0"
+                "FileName" = "8:setupc.exe"
+                }
         }
         "MsiBootstrapper"
         {
@@ -231,15 +247,15 @@
         {
         "Name" = "8:Microsoft Visual Studio"
         "ProductName" = "8:MonitoringExSetup"
-        "ProductCode" = "8:{C95EADFF-3DCE-4A8B-8AC0-021E2E84AFA0}"
-        "PackageCode" = "8:{DBC03A27-AABE-4E62-A1E2-FE94E248FB55}"
+        "ProductCode" = "8:{5DEA48AC-2DCB-48AA-9D46-1AE2E300BDF0}"
+        "PackageCode" = "8:{3ADBD90E-9E9F-4366-9A3D-8FD0DF40E32A}"
         "UpgradeCode" = "8:{ABA48852-E80C-401D-9338-14FE16A47A2E}"
         "AspNetVersion" = "8:2.0.50727.0"
         "RestartWWWService" = "11:FALSE"
         "RemovePreviousVersions" = "11:TRUE"
         "DetectNewerInstalledVersion" = "11:TRUE"
         "InstallAllUsers" = "11:FALSE"
-        "ProductVersion" = "8:1.0.1"
+        "ProductVersion" = "8:1.0.2"
         "Manufacturer" = "8:GGACKLABS"
         "ARPHELPTELEPHONE" = "8:"
         "ARPHELPLINK" = "8:"
