@@ -1,6 +1,25 @@
-# WinForms 실시간 통신 설정
+# 모니터링 ex 장비 등록과 통신 설정
 
-앱을 한 번 실행하면 `%LOCALAPPDATA%\WinFormsApp1\Logs` 폴더에 두 SQLite 파일이 생성된다.
+앱을 처음 실행하면 `%LOCALAPPDATA%\WinFormsApp1\Logs`에 두 SQLite 파일이 생성된다. 기본 장비로 테스트할 때는 **장비 추가**에서 등록하면 된다.
+
+| 파일 | 테이블 | 저장하는 내용 |
+|---|---|---|
+| `device_catalog.db` | `device_templates`, `template_parts` | 작업장 간에 공유할 장비 모델, 통신 방식, 기본 속도, 파트 이름과 채널 |
+| `history.db` | `communication_settings` | 이 PC에 등록한 장비의 모델 코드, 식별 번호, 연결 그룹, 실제 주소와 포트 |
+| `history.db` | `device_protocol` | 공통 규격과 연결 그룹별 규격 |
+| `history.db` | `app_logs`, `protocol_frames` | [프로그램 로그와 송수신 이력](architecture.md#sqlite-이력) |
+
+## 장비 식별 번호와 연결 그룹
+
+앱은 같은 연결에서 사용하지 않는 가장 작은 식별 번호를 1부터 247까지 찾는다. 수정할 때는 기존 번호를 우선 유지한다. 이 번호는 화면에서 `@` 뒤에 표시된다. 실제 장비의 번호는 바뀌지 않으므로 시뮬레이터에 표시된 `ID`와 맞는지 확인한다.
+
+| 등록 예시 | 화면 표시 | 연결 그룹 |
+|---|---|---|
+| TCP/IP 장비 두 대 | `127.0.0.1:9000@1`, `127.0.0.1:9001@1` | 포트가 달라서 각각 별도 그룹 |
+| RS-232 장비 한 대 | `COM7@1` | COM 포트 하나에 장비 한 대 |
+| RS-485 장비 두 대 | `COM8@1`, `COM8@2` | 같은 COM 포트와 통신 속도를 쓰는 한 그룹 |
+
+같은 `link_group`에 속한 장비는 통신 방식과 연결 설정이 같아야 한다. 장비별 모델과 파트 수는 달라도 된다.
 
 ## 공용 장비 정의 배포
 
@@ -15,13 +34,13 @@ VALUES ('METER-485', '측정기 A', 'RS485', 19200);
 
 ## 공용 파트 정의
 
-공용 DB의 `template_parts`는 `template_code`로 장비를 참조한다. `part_no`는 1부터 순서대로 최대 3까지 지정한다. `name`은 상태 표에 표시되는 이름이다. 파트 정의가 없는 기존 모델은 기본 2파트로 처리한다. TCP/IP, RS232, RS485에 각각 아래 세 가지 모델이 있다.
+공용 DB의 `template_parts`는 `template_code`로 장비를 참조한다. `part_no`는 1부터 순서대로 최대 3까지 지정한다. `name`은 상태 표에 표시되는 이름이다. 파트 정의가 없으면 기본 2파트를 사용한다.
 
-| 표시 이름 | TCP/IP 코드 예시 | 기본 파트 수 | 시뮬레이터 기본 장비 선택 |
-|---|---|---|---|
-| 기본장비 Type 1 | TCP-1 | 1 | `1` |
-| 기본장비 Type 2 | TCP | 2 | `2` |
-| 기본장비 Type 3 | TCP-3 | 3 | `3` |
+| 표시 이름 | TCP/IP 코드 | RS-232 코드 | RS-485 코드 | 파트 수 |
+|---|---|---|---|---:|
+| 기본장비 Type 1 | `TCP-1` | `RS232-1` | `RS485-1` | 1 |
+| 기본장비 Type 2 | `TCP` | `RS232` | `RS485` | 2 |
+| 기본장비 Type 3 | `TCP-3` | `RS232-3` | `RS485-3` | 3 |
 
 위에서 등록한 측정기 A에 파트 3개를 정의하는 예시다. 채널은 상태, 온도, 누적 시간 순서의 3바이트 HEX다. 생략하면 연결 규격의 해당 파트 채널을 쓰고, 규격에 없는 파트는 기본 연속 번호를 쓴다.
 
@@ -34,65 +53,91 @@ INSERT INTO template_parts(template_code, part_no, name, channels_hex) VALUES
 
 ## 현장 설정
 
-`history.db`에서 `communication_settings.template_code`가 공용 코드와 연결된다. 동일 코드를 여러 대 등록할 수 있다. 실제 연결 정보는 TCP/IP의 경우 `ip`와 `port`, 시리얼은 `com_port`와 `baud_rate`에 저장한다. 기존 데이터에 공용 코드가 없으면 transport 값을 기본 코드로 사용한다.
- SQLite 편집기로 이 파일을 열고 변경한 뒤 **커밋**한다. `protocol_frames`는 송수신 이력이라서 값을 바꿔도 통신에 영향을 주지 않는다.
+`communication_settings.template_code`로 공용 모델을 찾고 해당 모델의 통신 방식을 사용한다. 이 값이 NULL일 때만 `transport`를 모델 코드로 사용한다. 통신 방식을 바꿀 때는 화면에서 장비를 더블클릭하고 **기본 장비 / 통신 방식**을 변경하면 된다.
 
-| 테이블 | 역할 |
-|---|---|
-| communication_settings | 장비 식별 번호별 연결 정보. 동일 link_group은 연결 하나를 공유 |
-| device_protocol | link_group = -1은 공통 규격. 0 이상은 해당 그룹 전용 규격 |
+TCP/IP는 `ip`와 `port`, 시리얼은 `com_port`와 `baud_rate`에 실제 연결 정보를 저장한다. COM 번호가 바뀌면 등록 정보를 수정한다. 시리얼 로그에는 `RS485#0`처럼 통신 방식과 그룹 번호가 남는다.
 
-앱은 300ms마다 백그라운드에서 두 테이블의 동일 시점 데이터를 읽는다. 로그 쓰기나 updated_at 변경만으로 재연결하지 않는다. 통신 중 변경한 경우 해당 작업을 취소하고 대기 명령을 폐기한 뒤 변경된 연결만 다시 연다. 실행 중인 명령은 결과 미확인으로 끝날 수 있다. 장비 가동과 정지는 수동이며 새 상태는 STATUS로 확인한다.
+### 변경 사항이 반영되는 시점
 
-연결 전에는 등록 장비 목록만 갱신한다. 변경된 DB 설정은 입력 중인 화면보다 우선한다. 문법·범위 오류가 있으면 새 설정 전체를 거절하며 수정 후 자동으로 다시 시도한다. 유효하지만 장비와 일치하지 않는 규격까지 자동으로 판별하지는 않는다. 시뮬레이터는 [기본 규격](protocol.md)으로 동작하므로 규격 자체를 바꾸려면 상대 장비도 같은 형식이어야 한다.
+앱은 약 300ms마다 백그라운드에서 공용 모델, 파트, 등록 장비와 프로토콜을 함께 읽는다. SQLite 편집기에서는 변경한 뒤 **커밋**해야 한다.
+
+- 연결 전에는 등록 목록과 파트별 상태 표가 갱신된다. 장비를 등록해도 자동으로 연결하지 않는다.
+- 통신 중이면 설정이 달라진 연결 그룹의 작업을 교체한다. 같은 RS-485 버스의 다른 장비도 잠시 영향을 받는다. 대기 중인 제어 명령은 폐기되고, 송신한 명령의 결과는 미확인으로 남을 수 있다.
+- 화면에서 편집하는 동안 DB 설정이 바뀌면 화면의 저장을 취소하고 DB를 다시 읽는다. 유효성 검사에 실패하면 기존 설정을 유지하고 다음 검사 때 다시 읽는다.
+- 로그 추가나 `updated_at` 변경만으로는 재연결하지 않는다. 연결에 실패한 장비는 직접 다시 연결해야 한다.
+
+`device_protocol`에서 `link_group = -1`은 공통 규격이다. 그룹 전용 행이 있으면 그 행 전체를 사용한다. 생략한 열에는 테이블 기본값이 들어가며 이후 공통 행 변경도 적용되지 않는다.
 
 ## 적용 예
 
-먼저 적용할 그룹을 확인한다. 코드와 수치 열은 정수로 편집한다. 아래 예시는 각각 독립적으로 실행할 수 있다.
+`history.db`에서 대상 그룹과 기존 값을 먼저 확인한다. 아래 예시의 그룹 번호 0과 포트 9001은 실제 환경에 맞게 바꾼다.
 
 ```sql
 SELECT * FROM communication_settings ORDER BY position;
 SELECT * FROM device_protocol ORDER BY link_group;
+```
 
+기본 규격으로 시뮬레이터를 테스트할 때는 READ 주기만 바꿔 볼 수 있다. 1초로 바꾼 뒤 `protocol_frames`에서 READ 요청 시각을 비교한다. 조회 조건의 `link`와 `address`는 테스트 중인 장비에 맞춘다. 테스트 후에는 기록해 둔 원래 값으로 되돌린다.
+
+```sql
 -- 공통 READ 주기 변경. 전용 규격이 없는 그룹에 적용
 UPDATE device_protocol SET poll_ms = 1000 WHERE link_group = -1;
 
+SELECT recorded_at, link, address
+FROM protocol_frames
+WHERE direction = 'TX' AND data_kind = 3
+  AND link = '127.0.0.1:9000' AND address = 1
+ORDER BY id DESC LIMIT 10;
+```
+
+TCP/IP 포트가 바뀐 경우에는 해당 그룹만 수정한다.
+
+```sql
 -- TCP 그룹 0의 포트 변경
 UPDATE communication_settings SET ip = '127.0.0.1', port = 9001
 WHERE link_group = 0 AND transport = 'TCP';
 ```
 
-여러 열을 함께 바꿀 때는 트랜잭션을 사용한다. 그룹 전용 행은 전체 규격이며 생략한 열에는 테이블 기본값이 들어간다. 공통 행의 변경 내용을 상속하지 않는다.
+다음은 **별도 규격을 쓰는 장비**용 예시다. exSimulator는 [기본 규격](protocol.md)으로 동작하므로 아래 설정을 적용하면 통신할 수 없다. 그룹 0에 기존 전용 행이 없는 테스트 DB에서 실행한다.
 
 ```sql
 BEGIN;
-INSERT OR IGNORE INTO device_protocol(link_group) VALUES(0);
-UPDATE device_protocol
-SET start_tx = 0x21, start_rx = 0xA1, test_id = 5,
-    sof_hex = 'FE', header_order = 'KLSA', length_bytes = 2, big_endian = 1,
-    crc_mode = 'CCITT', crc_big_endian = 1, crc_init = 65535,
-    channels_hex = '0A0B0C0D0E0F', value_bytes = 2, temperature_scale = 10
-WHERE link_group = 0;
+INSERT INTO device_protocol(
+    link_group, start_tx, start_rx, test_id, sof_hex, header_order,
+    length_bytes, big_endian, crc_mode, crc_big_endian,
+    channels_hex, value_bytes, temperature_scale
+) VALUES (0, 0x21, 0xA1, 5, 'FE', 'KLSA', 2, 1, 'CCITT', 1, '0A0B0C0D0E0F', 2, 10);
 COMMIT;
 ```
 
-위 예시를 되돌리려면 그룹 전용 행을 제거한 후 공통 조회 주기를 복원한다. 변경한 TCP 포트는 원래 값으로 따로 되돌린다.
+방금 추가한 전용 행을 삭제하면 그룹 0은 다시 공통 규격을 따른다. 앞에서 변경한 TCP 포트와 공통 READ 주기는 각각 복원해야 한다.
 
-```sql
-BEGIN;
-DELETE FROM device_protocol WHERE link_group = 0;
-UPDATE device_protocol SET poll_ms = 500 WHERE link_group = -1;
-COMMIT;
-```
+## 주요 설정값
 
-## 필드
+### 조회와 응답 대기
 
-- `transport`는 TCP, RS232, RS485 중 하나다. 장비 식별 번호(`address`)는 1~247이며 기본값은 1이다. `TCP:127.0.0.1:9000@3`에서 `@3`은 장비 식별 번호 3을 뜻한다. TCP는 ip와 port를 사용한다. 시리얼은 com_port, baud_rate, data_bits, parity, stop_bits, handshake를 사용한다. parity와 handshake는 .NET 열거형 이름(예: None, Even 또는 RequestToSend), stop_bits는 1(1비트), 2(2비트), 3(1.5비트)이다. 같은 그룹의 연결 설정은 동일해야 한다.
-- `sof_hex`는 공백 없는 1~8바이트 HEX다. `header_order`는 장비 식별 번호 A, 순번 S, 길이 L, 명령 K를 각 한 번씩 포함한다. L은 `length_bytes`(1 또는 2)바이트이며 본문 길이만 나타낸다. 나머지 필드는 각 1바이트다.
-- `max_payload`는 READ 본문 크기 이상이며 길이 1바이트일 때 최대 255, 2바이트일 때 최대 4096이다. `big_endian`은 길이와 측정값에 적용한다. 0은 리틀 엔디언, 1은 빅 엔디언이다.
-- `crc_mode`는 MODBUS(우측 시프트 A001), CCITT(좌측 시프트 1021), NONE이다. crc_init과 crc_xor는 0~65535, crc_big_endian과 crc_include_sof는 0 또는 1이다. NONE은 CRC 바이트를 생략한다.
-- status, start, read, stop, clear 각각의 `_tx`와 `_rx` 및 error_code는 서로 다른 1바이트 코드다. STATUS 하트비트는 순번 0과 status_rx를 사용한다. test_id는 1~255다.
-- `channels_hex`는 파트별 상태·온도·누적 시간 순서로 지정한 채널 ID다. 파트마다 3개씩 사용하며 한 장비에서 중복될 수 없다. `value_bytes`는 부호 있는 2 또는 4바이트이며 최솟값은 측정 불가다. 온도는 temperature_scale로 나눈다. READ 본문 길이는 1 + 3 × 파트 수 × (1 + value_bytes)로 계산한다.
-- `poll_ms`와 `timeout_ms`는 50~60000ms, `heartbeat_timeout_ms`는 500~600000ms다. TCP와 RS-232의 하트비트 송신 주기는 장비 측 설정이다. RS-485의 STATUS 조회 주기는 앱에서 3초로 정하며 poll_ms는 READ 주기다. heartbeat_timeout_ms는 두 방식 모두에 적용된다.
+| `device_protocol` 열 | 기본값 | 허용 범위 | 용도 |
+|---|---:|---:|---|
+| `poll_ms` | 500 ms | 50–60,000 ms | ON 상태에서 READ 요청 간격 |
+| `timeout_ms` | 1,000 ms | 50–60,000 ms | 요청 송신 및 송신 완료 후 응답 대기 제한 |
+| `heartbeat_timeout_ms` | 15,000 ms | 500–600,000 ms | 마지막 유효 STATUS를 받은 뒤 상태를 유지하는 시간 |
 
-메시지의 의미와 개수는 기존 5개 명령, 장비 상태 3개, 파트 1~3개와 파트당 채널 3개를 유지한다. 임의의 새 명령이나 다른 장비의 업무 로직을 SQL만으로 추가하는 기능은 없다.
+TCP/IP와 RS-232 하트비트는 시뮬레이터에서, RS-485 STATUS 요청은 앱에서 3초 주기로 보낸다. `poll_ms`를 변경해도 이 주기는 유지된다. 상태 유효 시간을 송신 주기보다 짧게 잡으면 정상 동작 중에도 상태가 잠시 `-`로 표시될 수 있다.
+
+### 연결과 프레임
+
+| 필드 | 값과 의미 |
+|---|---|
+| `transport`, `address` | 통신 방식은 `TCP`, `RS232`, `RS485` 중 하나. 장비 식별 번호는 1–247 |
+| `data_bits`, `parity`, `stop_bits`, `handshake` | 시리얼 기본값은 `8`, `None`, `1`, `None`. 정지 비트는 1이면 1비트, 2이면 2비트, 3이면 1.5비트 |
+| `sof_hex`, `header_order` | 시작 표시는 공백 없는 1–8바이트 HEX. 기본 `AA55`. 헤더는 장비 식별 번호 A, 순번 S, 길이 L, 명령 K를 한 번씩 사용. 기본 `ASLK` |
+| `length_bytes`, `max_payload` | 본문 길이 필드는 1 또는 2바이트. 본문 상한은 각각 최대 255, 4,096바이트이며 그룹 내 모든 장비의 READ 본문을 담을 수 있어야 한다. |
+| `big_endian` | 길이와 측정값에 적용. 0은 리틀 엔디언, 1은 빅 엔디언 |
+| `crc_mode` | `MODBUS`(우측 시프트 A001), `CCITT`(좌측 시프트 1021), `NONE`(CRC 생략) |
+| `crc_init`, `crc_xor` | 각각 0–65,535. 기본값은 65,535와 0 |
+| `crc_big_endian`, `crc_include_sof` | 각각 0 또는 1. 기본값은 0과 1로, CRC를 하위 바이트부터 전송하며 계산에 시작 표시를 포함한다. |
+| 명령 코드 | `status`, `start`, `read`, `stop`, `clear`의 `_tx`와 `_rx`, `error_code`는 서로 다른 1바이트 값. 하트비트는 순번 0과 `status_rx` 사용 |
+| `test_id`, `channels_hex` | TestId는 1–255. 채널 ID는 파트별 상태·온도·운행시간 순으로 총 3개, 6개 또는 9개. 0과 중복 ID는 허용하지 않는다. |
+| `value_bytes`, `temperature_scale` | 측정값은 부호 있는 2바이트 또는 4바이트 정수. 최솟값은 측정 불가. 온도는 원시값을 양수인 배율로 나눈다. |
+
+READ 본문 길이는 `1 + 3 × 파트 수 × (1 + value_bytes)`다. 장비 상태 3개, 명령 5개, 최대 3파트와 파트당 3개 채널은 코드에 정의되어 있다. 새 명령이나 파트별 측정 항목을 추가하려면 앱과 장비 쪽 처리도 변경해야 한다.
